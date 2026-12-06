@@ -1,0 +1,138 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Measure Lab</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14111c"><link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#14111c;--panel:#1d1929;--ink:#f4f1fb;--dim:#a39cb8;--rose:#ff5c93;--cyan:#4de1ff;--amber:#ffd04d;--line:#ffffff1f}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+#app{display:flex;flex-direction:column;height:100%;padding-top:env(safe-area-inset-top)}
+nav{display:flex;gap:6px;padding:8px 10px;background:var(--panel)}nav button{flex:1}
+button,select,input{font:inherit;color:var(--ink)}
+button{background:#ffffff14;border:1px solid var(--line);border-radius:12px;padding:9px 10px}button.on,button.pri{background:var(--rose);border-color:var(--rose);color:#1a0610;font-weight:700}
+button:disabled{opacity:.35}
+input,select{background:#0e0c16;border:1px solid var(--line);border-radius:10px;padding:8px;min-width:0}
+.pane{flex:1;display:none;min-height:0;position:relative;flex-direction:column}.pane.show{display:flex}
+#stage{flex:1;position:relative;min-height:0;background:#0b0912}#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#hello{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;justify-content:center;padding:22px;overflow:auto}
+#hello h2{margin:0;font:700 24px Georgia,serif}#hello p{margin:0;color:var(--dim)}
+.dock{background:var(--panel);padding:9px 10px calc(9px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}.row>*{flex:1}
+.msg{color:var(--amber);min-height:20px}.big{font:700 30px ui-monospace,Menlo,monospace}.sm{font-size:12px;color:var(--dim)}
+.res{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:5px 0;font-family:ui-monospace,Menlo,monospace}
+.nud{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#hud{position:absolute;inset:0;pointer-events:none}
+.card{background:var(--panel);border-radius:14px;padding:10px 12px;margin:8px 10px}
+label.f{display:block;color:var(--dim);font-size:12px;margin-top:6px}
+[hidden]{display:none!important}
+</style></head><body><div id="app">
+<nav><button id="t1" class="on">Flat · mm</button><button id="t2">Height</button><button id="t3">Log</button></nav>
+
+<section class="pane show" id="p1"><div id="stage"><canvas id="cv"></canvas>
+<div id="hello"><h2>Measure to the millimetre</h2><p>Put a <b>bank card</b> or an <b>A4 sheet</b> flat in the same plane as the thing you measure, then photograph it from straight above.</p>
+<p>For the best result: stand 20 to 40 cm away for small things, hold the phone parallel to the surface, and fill the frame. Use the phone’s own camera app for the sharpest photo.</p>
+<label class="f">Reference in the photo</label><select id="refsel"><option value="85.6,53.98">Bank or ID card, 85.60 × 53.98 mm</option><option value="297,210">A4 paper, 297 × 210 mm</option><option value="custom">My own rectangle…</option></select>
+<div id="cust" class="row" hidden><input id="cw" type="number" step="0.1" placeholder="Width mm"><input id="ch" type="number" step="0.1" placeholder="Height mm"></div>
+<button class="pri" id="shoot">Take photo</button><button id="pick">Choose a photo</button>
+<input id="f1" type="file" accept="image/*" capture="environment" hidden><input id="f2" type="file" accept="image/*" hidden></div></div>
+<div class="dock" id="dock1" hidden><div class="msg" id="msg1"></div><div id="res1"></div><div class="sm" id="acc1"></div>
+<div class="nud" style="margin-top:6px"><button data-d="-1,0">◀</button><button data-d="0,-1">▲</button><button data-d="0,1">▼</button><button data-d="1,0">▶</button></div>
+<div class="row"><button id="undo">Undo point</button><button id="redoref">Redo reference</button><button id="newph">New photo</button></div>
+<div class="row"><input id="nm1" placeholder="Name (optional)"><button id="sv1" class="pri">Save result</button></div></div></section>
+
+<section class="pane" id="p2"><div id="stage2" style="flex:1;position:relative;background:#0b0912;min-height:0"><video id="vid" playsinline muted autoplay></video><canvas id="hud"></canvas>
+<div id="h-hello" style="position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;justify-content:center;padding:22px;background:#14111cdd"><h2 style="margin:0;font:700 24px Georgia,serif">Height from the tilt of your phone</h2><p style="margin:0;color:var(--dim)">Aim the cross at the top, tap <b>Mark top</b>, aim at the base, tap <b>Mark base</b>. The app turns the two angles into a height.</p><p style="margin:0;color:var(--dim)">This is good to about 1 to 2 percent, so about 3 cm on a 2 m object. It cannot reach millimetres.</p><button class="pri" id="hgo">Start camera and tilt sensor</button></div></div>
+<div class="dock"><div class="row" style="margin:0"><div><div class="sm">Camera angle</div><div class="big" id="ang">—</div></div><div><div class="sm">Method</div><select id="meth"><option value="d">I know the distance</option><option value="h">I know the phone’s height</option></select></div></div>
+<div class="row"><div><label class="f" id="inl" style="margin:0">Distance to object (m)</label><input id="inv" type="number" step="0.01" inputmode="decimal" style="width:100%" value="5"></div><div class="sm" id="hnote" style="flex:2">Measure the flat distance on the ground from your feet to the object’s base.</div></div>
+<div class="row"><button id="mt">Mark top</button><button id="mb">Mark base</button><button id="mr">Reset</button></div>
+<div id="hres"></div><div class="row"><input id="nm2" placeholder="Name (optional)"><button id="sv2" class="pri" disabled>Save result</button></div>
+<div class="row"><button id="cal">Calibrate angle</button><button id="flip">Flip sign</button></div><div class="sm" id="calnote"></div></div></section>
+
+<section class="pane" id="p3" style="overflow:auto"><div id="log"></div><div class="card"><button id="clr">Clear all saved results</button></div></section>
+</div>
+<script>
+const $=i=>document.getElementById(i),R=Math.PI/180;
+const st={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+function tab(n){for(let i=1;i<=3;i++){$('p'+i).classList.toggle('show',i===n);$('t'+i).classList.toggle('on',i===n)}if(n===3)drawLog();if(n===2)hudSize()}
+[1,2,3].forEach(i=>$('t'+i).onclick=()=>tab(i));
+/* ============ FLAT ============ */
+const cv=$('cv'),x=cv.getContext('2d');let img=null,V={s:1,x:0,y:0},ref=[],lines=[],sel=null,H=null,drag=null,W0=85.6,H0=53.98;
+$('refsel').onchange=()=>{$('cust').hidden=$('refsel').value!=='custom'};
+function dims(){const v=$('refsel').value;if(v==='custom'){const a=+$('cw').value,b=+$('ch').value;return a>0&&b>0?[Math.max(a,b),Math.min(a,b)]:null}const p=v.split(',').map(Number);return[p[0],p[1]]}
+$('shoot').onclick=()=>{if(!dims())return alert('Enter the width and height of your rectangle first.');$('f1').click()};$('pick').onclick=()=>{if(!dims())return alert('Enter the width and height of your rectangle first.');$('f2').click()};
+function load(f){if(!f)return;[W0,H0]=dims();const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{img=im;ref=[];lines=[];sel=null;H=null;$('hello').hidden=true;$('dock1').hidden=false;size();fit();msg();draw()};im.src=u}
+$('f1').onchange=e=>load(e.target.files[0]);$('f2').onchange=e=>load(e.target.files[0]);
+function size(){const r=Math.min(devicePixelRatio||1,2),b=cv.getBoundingClientRect();cv.width=b.width*r;cv.height=b.height*r;cv._r=r;cv._w=b.width;cv._h=b.height}
+function fit(){if(!img)return;V.s=Math.min(cv._w/img.naturalWidth,cv._h/img.naturalHeight)*.98;V.x=(cv._w-img.naturalWidth*V.s)/2;V.y=(cv._h-img.naturalHeight*V.s)/2}
+const toS=p=>[V.x+p[0]*V.s,V.y+p[1]*V.s],toI=p=>[(p[0]-V.x)/V.s,(p[1]-V.y)/V.s];
+function pts(){const a=[];ref.forEach((p,i)=>a.push({p,k:'r',i}));lines.forEach((l,i)=>{l.a&&a.push({p:l.a,k:'a',i});l.b&&a.push({p:l.b,k:'b',i})});return a}
+function homog(src,dst){const A=[],b=[];for(let i=0;i<4;i++){const[X,Y]=src[i],[u,v]=dst[i];A.push([X,Y,1,0,0,0,-u*X,-u*Y]);b.push(u);A.push([0,0,0,X,Y,1,-v*X,-v*Y]);b.push(v)}
+ for(let c=0;c<8;c++){let m=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[m][c]))m=r;[A[c],A[m]]=[A[m],A[c]];[b[c],b[m]]=[b[m],b[c]];for(let r=c+1;r<8;r++){const f=A[r][c]/A[c][c];for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];b[r]-=f*b[c]}}
+ const h=Array(8);for(let r=7;r>=0;r--){let s=b[r];for(let k=r+1;k<8;k++)s-=A[r][k]*h[k];h[r]=s/A[r][r]}return h}
+const app=(h,p)=>{const w=h[6]*p[0]+h[7]*p[1]+1;return[(h[0]*p[0]+h[1]*p[1]+h[2])/w,(h[3]*p[0]+h[4]*p[1]+h[5])/w]};
+function solve(){H=null;if(ref.length<4)return;const c=[0,1].map(k=>ref.reduce((s,p)=>s+p[k],0)/4);
+ let o=ref.map(p=>({p,a:Math.atan2(p[1]-c[1],p[0]-c[0])})).sort((a,b)=>a.a-b.a).map(e=>e.p);let f=0;o.forEach((p,i)=>{if(p[0]+p[1]<o[f][0]+o[f][1])f=i});o=o.slice(f).concat(o.slice(0,f));
+ const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),e=[d(o[0],o[1]),d(o[1],o[2]),d(o[2],o[3]),d(o[3],o[0])],land=e[0]+e[2]>=e[1]+e[3],w=land?W0:H0,h=land?H0:W0;
+ H={m:homog(o,[[0,0],[w,0],[w,h],[0,h]]),e,o,w,h};const ar=a=>(a[0]+a[2])/2;
+ const pxA=Math.abs(o.reduce((s,p,i)=>{const q=o[(i+1)%4];return s+p[0]*q[1]-q[0]*p[1]},0))/2;H.mmpp=Math.sqrt(W0*H0/pxA);
+ H.skew=Math.max(Math.abs(e[0]-e[2])/ar(e),Math.abs(e[1]-e[3])/(e[1]+e[3])*2)}
+const mm=p=>app(H.m,p),dist=(a,b)=>{const A=mm(a),B=mm(b);return Math.hypot(A[0]-B[0],A[1]-B[1])};
+function msg(){let t;if(ref.length<4)t=`Tap the ${['first','second','third','fourth'][ref.length]} corner of the reference (${4-ref.length} to go). Zoom in with two fingers for accuracy.`;else{const l=lines[lines.length-1];t=l&&!l.b?'Tap the other end of what you want to measure.':'Tap to start a new measurement. Drag any point to adjust, or use the arrows for tiny moves.'}$('msg1').textContent=t;
+ $('res1').innerHTML=H?lines.filter(l=>l.b).map((l,i)=>`<div class="res"><span>Line ${i+1}</span><b>${dist(l.a,l.b).toFixed(1)} mm</b><span>${(dist(l.a,l.b)/10).toFixed(2)} cm</span></div>`).join(''):'';
+ $('acc1').textContent=H?`1 pixel here is about ${H.mmpp.toFixed(3)} mm, so expect roughly ±${Math.max(.3,2*H.mmpp).toFixed(1)} mm.`+(H.skew>.12?' The reference looks tilted or stretched. Retake straighter on for best accuracy.':''):''}
+function draw(){const r=cv._r;if(!r)return;x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,cv._w,cv._h);if(!img)return;x.imageSmoothingEnabled=V.s<2;x.drawImage(img,V.x,V.y,img.naturalWidth*V.s,img.naturalHeight*V.s);
+ if(ref.length>1){x.strokeStyle='#4de1ff';x.lineWidth=1.5;x.beginPath();(H?H.o:ref).forEach((p,i)=>{const q=toS(p);i?x.lineTo(...q):x.moveTo(...q)});if(ref.length===4)x.closePath();x.stroke()}
+ lines.forEach((l,i)=>{if(l.a&&l.b){const a=toS(l.a),b=toS(l.b);x.strokeStyle='#ffd04d';x.lineWidth=1.5;x.beginPath();x.moveTo(...a);x.lineTo(...b);x.stroke();if(H){const t=dist(l.a,l.b).toFixed(1)+' mm',m=[(a[0]+b[0])/2,(a[1]+b[1])/2];x.font='bold 14px ui-monospace,monospace';x.textAlign='center';x.lineWidth=4;x.strokeStyle='#000';x.strokeText(t,m[0],m[1]-9);x.fillStyle='#ffd04d';x.fillText(t,m[0],m[1]-9)}}});
+ pts().forEach(e=>{const q=toS(e.p),on=sel&&sel.k===e.k&&sel.i===e.i,c=e.k==='r'?'#4de1ff':'#ffd04d';x.strokeStyle=on?'#fff':c;x.lineWidth=on?2:1.2;x.beginPath();x.arc(...q,on?11:8,0,7);x.moveTo(q[0]-16,q[1]);x.lineTo(q[0]-4,q[1]);x.moveTo(q[0]+4,q[1]);x.lineTo(q[0]+16,q[1]);x.moveTo(q[0],q[1]-16);x.lineTo(q[0],q[1]-4);x.moveTo(q[0],q[1]+4);x.lineTo(q[0],q[1]+16);x.stroke()});
+ if(drag&&drag.pt&&sel){const p=selPt(),S=96,zx=cv._w-S-10,zy=10;x.save();x.beginPath();x.rect(zx,zy,S,S);x.clip();x.imageSmoothingEnabled=false;const k=6;x.drawImage(img,p[0]-S/2/k,p[1]-S/2/k,S/k,S/k,zx,zy,S,S);x.strokeStyle='#ff5c93';x.lineWidth=1;x.beginPath();x.moveTo(zx+S/2,zy);x.lineTo(zx+S/2,zy+S);x.moveTo(zx,zy+S/2);x.lineTo(zx+S,zy+S/2);x.stroke();x.restore();x.strokeStyle='#fff';x.strokeRect(zx,zy,S,S)}}
+function selPt(){if(!sel)return null;return sel.k==='r'?ref[sel.i]:lines[sel.i][sel.k]}
+const ptr=new Map();let pinch=null;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const b=cv.getBoundingClientRect(),p=[e.clientX-b.left,e.clientY-b.top];ptr.set(e.pointerId,{p,s:p,moved:0});
+ if(ptr.size===2){const [a,c]=[...ptr.values()];pinch={d:Math.hypot(a.p[0]-c.p[0],a.p[1]-c.p[1]),V:{...V},m:[(a.p[0]+c.p[0])/2,(a.p[1]+c.p[1])/2]};drag=null;return}
+ let best=null;pts().forEach(q=>{const s=toS(q.p),d=Math.hypot(s[0]-p[0],s[1]-p[1]);if(d<30&&(!best||d<best.d))best={q,d}});
+ drag={cand:best,pan:true};draw()};
+cv.onpointermove=e=>{const o=ptr.get(e.pointerId);if(!o)return;const b=cv.getBoundingClientRect(),p=[e.clientX-b.left,e.clientY-b.top],dx=p[0]-o.p[0],dy=p[1]-o.p[1];o.p=p;o.moved+=Math.abs(dx)+Math.abs(dy);
+ if(pinch&&ptr.size===2){const[a,c]=[...ptr.values()],d=Math.hypot(a.p[0]-c.p[0],a.p[1]-c.p[1]),m=[(a.p[0]+c.p[0])/2,(a.p[1]+c.p[1])/2],s=Math.max(.05,Math.min(60,pinch.V.s*d/pinch.d));V.s=s;V.x=m[0]-(pinch.m[0]-pinch.V.x)*s/pinch.V.s;V.y=m[1]-(pinch.m[1]-pinch.V.y)*s/pinch.V.s;draw();return}
+ if(!drag)return;if(drag.cand&&!drag.pt&&o.moved>6){drag.pt=true;drag.pan=false;sel={k:drag.cand.q.k,i:drag.cand.q.i};const q=selPt();q[0]+=(p[0]-o.s[0])/V.s;q[1]+=(p[1]-o.s[1])/V.s}else if(drag.pt){const q=selPt();q[0]+=dx/V.s;q[1]+=dy/V.s;solve();msg();draw()}else{V.x+=dx;V.y+=dy;draw()}};
+cv.onpointerup=cv.onpointercancel=e=>{const o=ptr.get(e.pointerId);ptr.delete(e.pointerId);if(ptr.size<2)pinch=null;
+ if(o&&o.moved<8&&drag&&!drag.pt&&!pinch&&img){if(drag.cand&&drag.cand.d<12){sel={k:drag.cand.q.k,i:drag.cand.q.i}}else addPt([o.s[0],o.s[1]])}drag=null;if(ptr.size===0)draw()};
+cv.onwheel=e=>{e.preventDefault();const b=cv.getBoundingClientRect(),m=[e.clientX-b.left,e.clientY-b.top],k=e.deltaY<0?1.2:1/1.2,s=Math.max(.05,Math.min(60,V.s*k));V.x=m[0]-(m[0]-V.x)*s/V.s;V.y=m[1]-(m[1]-V.y)*s/V.s;V.s=s;draw()};
+function addPt(s){const p=toI(s);if(p[0]<0||p[1]<0||p[0]>img.naturalWidth||p[1]>img.naturalHeight)return;
+ if(ref.length<4){ref.push(p);sel={k:'r',i:ref.length-1};solve()}else{const l=lines[lines.length-1];if(l&&!l.b){l.b=p;sel={k:'b',i:lines.length-1}}else{lines.push({a:p});sel={k:'a',i:lines.length-1}}}msg();draw()}
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const q=selPt();if(!q)return;const[d1,d2]=b.dataset.d.split(',').map(Number),k=.5;q[0]+=d1*k;q[1]+=d2*k;solve();msg();draw()});
+$('undo').onclick=()=>{const l=lines[lines.length-1];if(l){if(l.b)delete l.b;else lines.pop()}else if(ref.length)ref.pop();sel=null;solve();msg();draw()};
+$('redoref').onclick=()=>{ref=[];lines=[];sel=null;H=null;msg();draw()};
+$('newph').onclick=()=>{img=null;$('hello').hidden=false;$('dock1').hidden=true;draw()};
+addEventListener('resize',()=>{size();if(img)fit();draw();hudSize()});
+function logAdd(o){const a=JSON.parse(st.get('measure1')||'[]');a.unshift({...o,t:Date.now()});st.set('measure1',JSON.stringify(a.slice(0,200)));toast('Saved to Log')}
+function toast(s){const t=document.createElement('div');t.textContent=s;t.style.cssText='position:fixed;top:60px;left:50%;transform:translateX(-50%);background:#ff5c93;color:#1a0610;padding:8px 14px;border-radius:99px;font-weight:700;z-index:9';document.body.appendChild(t);setTimeout(()=>t.remove(),1800)}
+$('sv1').onclick=()=>{if(!H)return toast('Mark the reference first');const m=lines.filter(l=>l.b).map(l=>dist(l.a,l.b).toFixed(1)+' mm');if(!m.length)return toast('Measure something first');logAdd({kind:'Flat',name:$('nm1').value||'Measurement',val:m.join(' · '),note:`±${Math.max(.3,2*H.mmpp).toFixed(1)} mm`})};
+/* ============ HEIGHT ============ */
+const vid=$('vid'),hud=$('hud'),hx=hud.getContext('2d');let buf=[],sign=+(st.get('mSign')||1),off=+(st.get('mOff')||0),topA=null,baseA=null,running=false;
+function hudSize(){const r=Math.min(devicePixelRatio||1,2),b=hud.getBoundingClientRect();hud.width=b.width*r;hud.height=b.height*r;hud._r=r;hud._w=b.width;hud._h=b.height;drawHud()}
+function elev(){const l=buf.slice(-12);if(!l.length)return null;const m=[0,1,2].map(k=>l.reduce((s,v)=>s+v[k],0)/l.length),n=Math.hypot(...m);return sign*Math.asin(Math.max(-1,Math.min(1,-m[2]/n)))/R-off}
+function mean(){const l=buf.slice(-40);if(l.length<8)return null;const m=[0,1,2].map(k=>l.reduce((s,v)=>s+v[k],0)/l.length),n=Math.hypot(...m);return sign*Math.asin(Math.max(-1,Math.min(1,-m[2]/n)))/R-off}
+function onmot(e){const a=e.accelerationIncludingGravity;if(!a||a.z===null)return;buf.push([a.x,a.y,a.z]);if(buf.length>120)buf.shift();const v=elev();$('ang').textContent=(v>=0?'+':'')+v.toFixed(1)+'°';drawHud()}
+function drawHud(){const r=hud._r;if(!r)return;hx.setTransform(r,0,0,r,0,0);hx.clearRect(0,0,hud._w,hud._h);const cx=hud._w/2,cy=hud._h/2;hx.strokeStyle='#ff5c93';hx.lineWidth=2;hx.beginPath();hx.arc(cx,cy,22,0,7);hx.moveTo(cx-44,cy);hx.lineTo(cx-10,cy);hx.moveTo(cx+10,cy);hx.lineTo(cx+44,cy);hx.moveTo(cx,cy-44);hx.lineTo(cx,cy-10);hx.moveTo(cx,cy+10);hx.lineTo(cx,cy+44);hx.stroke();
+ hx.font='bold 13px system-ui';hx.textAlign='left';hx.fillStyle='#fff';hx.lineWidth=3;hx.strokeStyle='#000';[['TOP '+(topA===null?'—':topA.toFixed(1)+'°'),20],['BASE '+(baseA===null?'—':baseA.toFixed(1)+'°'),38]].forEach(([t,y])=>{hx.strokeText(t,12,y);hx.fillText(t,12,y)})}
+$('hgo').onclick=async()=>{$('h-hello').hidden=true;try{if(DeviceMotionEvent.requestPermission){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')throw 0;sign=-1*Math.abs(sign)*(sign<0?-1:1)*(st.get('mSign')?1:1)}}catch(e){}
+ if(!st.get('mSign')&&window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)sign=-1;
+ addEventListener('devicemotion',onmot);try{vid.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})}catch(e){toast('Camera not available. Angles still work.')}running=true;hudSize()};
+$('meth').onchange=()=>{const d=$('meth').value==='d';$('inl').textContent=d?'Distance to object (m)':'Phone height above ground (m)';$('hnote').textContent=d?'Measure the flat distance on the ground from your feet to the object’s base.':'Hold the phone at a known height, for example a mark on a pole or your measured eye height. The base of the object must be visible on level ground.';$('inv').value=d?5:1.4;topA=baseA=null;calc();drawHud()};
+function cap(){const v=mean();if(v===null){toast(running?'Hold still a moment':'Start the sensor first');return null}if(navigator.vibrate)navigator.vibrate(40);return v}
+$('mt').onclick=()=>{const v=cap();if(v!==null){topA=v;calc();drawHud()}};$('mb').onclick=()=>{const v=cap();if(v!==null){baseA=v;calc();drawHud()}};$('mr').onclick=()=>{topA=baseA=null;calc();drawHud()};
+let lastH=null;function calc(){lastH=null;$('sv2').disabled=true;const k=+$('inv').value,out=$('hres');if(topA===null||baseA===null||!(k>0)){out.innerHTML='<div class="sm" style="margin-top:6px">Mark the top and the base to see the height.</div>';return}
+ const d=$('meth').value==='d',tt=Math.tan(topA*R),tb=Math.tan(baseA*R);let h,dd,err;
+ if(d){dd=k;h=dd*(tt-tb);const D=.3*R;err=dd*((1+tt*tt)+(1+tb*tb))*D}
+ else{if(baseA>-3)return void(out.innerHTML='<div class="msg">The base angle must point clearly downward (at least 3°). Step closer or hold the phone higher.</div>');dd=k/-tb;h=dd*(tt-tb);const D=.3*R;err=dd*((1+tt*tt)+(1+tb*tb))*D+h*(D*(1+tb*tb)/-tb)}
+ lastH={h,err,dd};out.innerHTML=`<div class="res"><span>Height</span><b>${h.toFixed(2)} m</b><span>±${err.toFixed(2)} m</span></div><div class="res"><span>In cm</span><b>${(h*100).toFixed(0)} cm</b><span>distance ${dd.toFixed(2)} m</span></div>`;$('sv2').disabled=false}
+$('inv').oninput=calc;
+$('sv2').onclick=()=>{if(lastH)logAdd({kind:'Height',name:$('nm2').value||'Height',val:lastH.h.toFixed(2)+' m',note:'±'+lastH.err.toFixed(2)+' m'})};
+$('flip').onclick=()=>{sign=-sign;st.set('mSign',sign);$('calnote').textContent='Sign flipped. Pointing the camera up should now show a plus angle.'};
+$('cal').onclick=()=>{if(!buf.length)return toast('Start the sensor first');off=0;const l=buf.slice(-40),m=[0,1,2].map(k=>l.reduce((s,v)=>s+v[k],0)/l.length),n=Math.hypot(...m);off=sign*Math.asin(-m[2]/n)/R;st.set('mOff',off);$('calnote').textContent='Calibrated. Next time, press the back of the phone flat against a vertical wall and tap Calibrate again if readings drift.';};
+$('calnote').textContent=off?'Calibration saved.':'First time: press the back of the phone flat against a vertical wall, then tap Calibrate angle.';
+/* ============ LOG ============ */
+function drawLog(){const a=JSON.parse(st.get('measure1')||'[]');$('log').innerHTML=a.length?a.map((e,i)=>`<div class="card"><div class="sm">${e.kind} · ${new Date(e.t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})}</div><div style="font-weight:700">${esc(e.name)}</div><div class="big" style="font-size:22px">${esc(e.val)}</div><div class="sm">${esc(e.note||'')}</div><div class="row"><button data-del="${i}">Delete</button></div></div>`).join(''):'<div class="card sm">Nothing saved yet.</div>';
+ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{a.splice(+b.dataset.del,1);st.set('measure1',JSON.stringify(a));drawLog()})}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('clr').onclick=()=>{if($('clr').dataset.s){st.set('measure1','[]');delete $('clr').dataset.s;$('clr').textContent='Clear all saved results';drawLog()}else{$('clr').dataset.s=1;$('clr').textContent='Tap again to confirm';setTimeout(()=>{delete $('clr').dataset.s;$('clr').textContent='Clear all saved results'},3000)}};
+size();calc();
+</script></body></html>
